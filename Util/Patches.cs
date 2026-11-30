@@ -1014,7 +1014,7 @@ namespace ACulinaryArtillery
         [HarmonyPatch("GetMatchingStack")]
         public static bool displayFix(ItemStack inputStack, ref CookingRecipeStack? __result, CookingRecipeIngredient __instance)
         {
-            if (inputStack == null)
+            if (inputStack == null || __instance.ValidStacks.Length == 0)
             {
                 __result = null;
                 return false;
@@ -1023,17 +1023,18 @@ namespace ACulinaryArtillery
             string[] ignoredStackAttributes = [.. GlobalConstants.IgnoredStackAttributes, "madeWith", "expandedSats", "timeFrozen"];
             for (int i = 0; i < __instance.ValidStacks.Length; i++)
             {
-                bool isWildCard = __instance.ValidStacks[i].Code.Path.Contains("*");
-                if (!HandbookInfoExtensions.MatchesCollectibleKey(inputStack, __instance.ValidStacks[i])) continue;
+                CookingRecipeStack stack = __instance.ValidStacks[i];
+                bool isWildCard = stack.Code.Path.Contains('*');
+                if (!HandbookInfoExtensions.MatchesCollectibleKey(inputStack, stack)) continue;
                 bool found =
-                    (isWildCard && inputStack.Collectible.WildCardMatch(__instance.ValidStacks[i].Code))
-                    || (!isWildCard && inputStack.Equals(__instance.world, __instance.ValidStacks[i].ResolvedItemStack, ignoredStackAttributes))
-                    || (__instance.ValidStacks[i].CookedStack?.ResolvedItemStack is ItemStack cookedStack && inputStack.Equals(__instance.world, cookedStack, ignoredStackAttributes))
+                    (isWildCard && inputStack.Collectible.WildCardMatch(stack.Code))
+                    || (!isWildCard && inputStack.Equals(__instance.world, stack.ResolvedItemStack, ignoredStackAttributes))
+                    || (stack.CookedStack?.ResolvedItemStack is ItemStack cookedStack && inputStack.Equals(__instance.world, cookedStack, ignoredStackAttributes))
                 ;
 
                 if (found)
                 {
-                    __result = __instance.ValidStacks[i];
+                    __result = stack;
                     return false;
                 }
             }
@@ -1357,9 +1358,9 @@ namespace ACulinaryArtillery
         [HarmonyPatch("GetOutputText")]
         public static void displayFix(ref string? __result, InventorySmelting __instance)
         {
-            if (__instance[1].Itemstack?.Collectible is BlockSaucepan)
+            if (__instance[1].Itemstack?.Collectible is BlockSaucepan saucepan)
             {
-                __result = (__instance[1].Itemstack.Collectible as BlockSaucepan)?.GetOutputText(__instance.Api.World, __instance);
+                __result = saucepan.GetOutputText(__instance.Api.World, __instance);
             }
         }
 
